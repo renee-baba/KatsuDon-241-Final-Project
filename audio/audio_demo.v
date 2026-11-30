@@ -28,6 +28,7 @@ module audio_demo (
     key_lvl1, 
     key_lvl2, 
     key_lvl3,
+    key_title,
     bgm_go
 	
 );
@@ -63,6 +64,7 @@ output				FPGA_I2C_SCLK;
 output				hit_inside; //g or h pressed (don)
 output				hit_rim; //f or j pressed (ka)
 output key_lvl1, key_lvl2, key_lvl3;
+output key_title; //r pressed, back to the title screen
 input bgm_go; //from the game, high once the background music should start
 
 /*****************************************************************************
@@ -148,6 +150,7 @@ assign hit_rim    = ka_key_trigger;
 assign key_lvl1   = key_pressed && (keyVal == 8'h16); 
 assign key_lvl2   = key_pressed && (keyVal == 8'h1E); 
 assign key_lvl3   = key_pressed && (keyVal == 8'h26);
+assign key_title  = key_pressed && (keyVal == 8'h2D); //r
 
 localparam [15:0] DON_MAX   = 16'd39835;
 localparam [15:0] KATSU_MAX = 16'd19536;
