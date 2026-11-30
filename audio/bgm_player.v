@@ -194,7 +194,7 @@ module bgm_player (
 
     // cap volume at 2048 to not max out the volume
     assign bgm_audio_out = (half_period == 18'd0 || articulate_gap) ? 16'sd0 :
-                           (tone_sq ? 16'sd2048 : -16'sd2048);// + or - 
+                           (tone_sq ? 16'sd6000 : -16'sd6000);// + or - 
                            //square wave
 
 endmodule

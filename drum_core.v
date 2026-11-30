@@ -90,8 +90,8 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     wire tick; //output of big_counter
     reg  restart_req; //a new song was asked for, waiting until the FSM is idle to wipe the lane
     wire flush = (y_Q == CLEAN_S); //high while the lane is being wiped, puts the slots and song position back to the start
-    reg  title; //1 = the title screen is showing (no ring, no notes, no score), a level key starts the game, reset also comes back here
-    reg  want_title; //the next restart is going to the title screen (R key) rather than starting a game
+    reg  title = 1'b1; //1 = the title screen is showing (no ring, no notes, no score), a level key starts the game, reset also comes back here
+    reg  want_title = 1'b1; //the next restart is going to the title screen (R key) rather than starting a game
     wire rdone; //output of draw_rect FSM (if its done drawing)
     wire [6:0] note_dist; //output of reg_en (how far the note has traveled)
     wire [6:0] dist_next; //the next value for note_dist
