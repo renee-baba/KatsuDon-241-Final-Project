@@ -10,7 +10,8 @@ module bgm_player (
 
     // 1 tick = 1/6th of a quarter note at 120 BPM (50 MHz / 12 = 4,166,667 clocks)
     parameter [22:0] CLKS_PER_TICK = 23'd4166667;
-    parameter [6:0]  TOTAL_NOTES   = 7'd81; 
+    parameter [6:0]  TOTAL_NOTES   = 7'd82;
+	 parameter [6:0] START_NOTE = 7'd41;
 
     // all the notes
     parameter [4:0] REST = 5'd0,
@@ -29,51 +30,51 @@ module bgm_player (
     
     always @(*) begin
         case (note_idx)
-            // Bar 1
-            7'd0:  {curr_pitch, curr_dur} = {REST, 5'd4};
-            7'd1:  {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd2:  {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd3:  {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd4:  {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd5:  {curr_pitch, curr_dur} = {D5,   5'd2};
-            7'd6:  {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd7:  {curr_pitch, curr_dur} = {D5,   5'd2};
-            7'd8:  {curr_pitch, curr_dur} = {E5,   5'd2};
-            7'd9:  {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd10: {curr_pitch, curr_dur} = {E5,   5'd2};
-            // Bar 2
-            7'd11: {curr_pitch, curr_dur} = {F5,   5'd4};
-            7'd12: {curr_pitch, curr_dur} = {E5,   5'd2};
-            7'd13: {curr_pitch, curr_dur} = {D5,   5'd4};
-            7'd14: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd15: {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd16: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd17: {curr_pitch, curr_dur} = {B4,   5'd2};
-            7'd18: {curr_pitch, curr_dur} = {A4,   5'd4};
-            7'd19: {curr_pitch, curr_dur} = {G4,   5'd2};
-            // Bar 3
-            7'd20: {curr_pitch, curr_dur} = {REST, 5'd4};
-            7'd21: {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd22: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd23: {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd24: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd25: {curr_pitch, curr_dur} = {E5,   5'd2};
-            7'd26: {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd27: {curr_pitch, curr_dur} = {E5,   5'd2};
-            7'd28: {curr_pitch, curr_dur} = {F5,   5'd2};
-            7'd29: {curr_pitch, curr_dur} = {G4,   5'd2};
-            7'd30: {curr_pitch, curr_dur} = {F5,   5'd2};
-            // Bar 4
-            7'd31: {curr_pitch, curr_dur} = {G5,   5'd4};
-            7'd32: {curr_pitch, curr_dur} = {F5,   5'd2};
-            7'd33: {curr_pitch, curr_dur} = {D5,   5'd2};
-            7'd34: {curr_pitch, curr_dur} = {E5,   5'd2};
-            7'd35: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd36: {curr_pitch, curr_dur} = {D5,   5'd2};
-            7'd37: {curr_pitch, curr_dur} = {B4,   5'd2};
-            7'd38: {curr_pitch, curr_dur} = {C5,   5'd2};
-            7'd39: {curr_pitch, curr_dur} = {D5,   5'd3};
-            7'd40: {curr_pitch, curr_dur} = {REST, 5'd3};
+//            // Bar 1
+//            7'd0:  {curr_pitch, curr_dur} = {REST, 5'd4};
+//            7'd1:  {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd2:  {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd3:  {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd4:  {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd5:  {curr_pitch, curr_dur} = {D5,   5'd2};
+//            7'd6:  {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd7:  {curr_pitch, curr_dur} = {D5,   5'd2};
+//            7'd8:  {curr_pitch, curr_dur} = {E5,   5'd2};
+//            7'd9:  {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd10: {curr_pitch, curr_dur} = {E5,   5'd2};
+//            // Bar 2
+//            7'd11: {curr_pitch, curr_dur} = {F5,   5'd4};
+//            7'd12: {curr_pitch, curr_dur} = {E5,   5'd2};
+//            7'd13: {curr_pitch, curr_dur} = {D5,   5'd4};
+//            7'd14: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd15: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd16: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd17: {curr_pitch, curr_dur} = {B4,   5'd2};
+//            7'd18: {curr_pitch, curr_dur} = {A4,   5'd4};
+//            7'd19: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            // Bar 3
+//            7'd20: {curr_pitch, curr_dur} = {REST, 5'd4};
+//            7'd21: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd22: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd23: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd24: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd25: {curr_pitch, curr_dur} = {E5,   5'd2};
+//            7'd26: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd27: {curr_pitch, curr_dur} = {E5,   5'd2};
+//            7'd28: {curr_pitch, curr_dur} = {F5,   5'd2};
+//            7'd29: {curr_pitch, curr_dur} = {G4,   5'd2};
+//            7'd30: {curr_pitch, curr_dur} = {F5,   5'd2};
+//            // Bar 4
+//            7'd31: {curr_pitch, curr_dur} = {G5,   5'd4};
+//            7'd32: {curr_pitch, curr_dur} = {F5,   5'd2};
+//            7'd33: {curr_pitch, curr_dur} = {D5,   5'd2};
+//            7'd34: {curr_pitch, curr_dur} = {E5,   5'd2};
+//            7'd35: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd36: {curr_pitch, curr_dur} = {D5,   5'd2};
+//            7'd37: {curr_pitch, curr_dur} = {B4,   5'd2};
+//            7'd38: {curr_pitch, curr_dur} = {C5,   5'd2};
+//            7'd39: {curr_pitch, curr_dur} = {D5,   5'd3};
+//            7'd40: {curr_pitch, curr_dur} = {REST, 5'd3};
             // Bar 5
             7'd41: {curr_pitch, curr_dur} = {F4,   5'd3};
             7'd42: {curr_pitch, curr_dur} = {G4,   5'd3};
@@ -91,7 +92,7 @@ module bgm_player (
             7'd53: {curr_pitch, curr_dur} = {B5,   5'd2};
             7'd54: {curr_pitch, curr_dur} = {B5,   5'd6};
             7'd55: {curr_pitch, curr_dur} = {REST, 5'd6};
-            // Bar 7
+//            // Bar 7
             7'd56: {curr_pitch, curr_dur} = {C6,   5'd6};
             7'd57: {curr_pitch, curr_dur} = {B5,   5'd2};
             7'd58: {curr_pitch, curr_dur} = {A5,   5'd2};
@@ -154,7 +155,7 @@ module bgm_player (
         if (reset || !enable) begin
             clk_cnt  <= 23'd0;
             tick_cnt <= 5'd0;
-            note_idx <= 7'd0;
+            note_idx <= START_NOTE;
         end else begin
             if (clk_cnt == CLKS_PER_TICK - 1) begin
                 clk_cnt <= 23'd0;
