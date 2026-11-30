@@ -143,9 +143,9 @@ wire ka_key_trigger  = key_pressed && (keyVal == 8'h2B || keyVal == 8'h3B);//f o
 
 assign hit_inside = don_key_trigger; //sent to the game so it can judge the hit
 assign hit_rim    = ka_key_trigger;
-assign key_lvl1   = key_pressed && (scancode == 8'h16); 
-assign key_lvl2   = key_pressed && (scancode == 8'h1E); 
-assign key_lvl3   = key_pressed && (scancode == 8'h26);
+assign key_lvl1   = key_pressed && (keyVal == 8'h16); 
+assign key_lvl2   = key_pressed && (keyVal == 8'h1E); 
+assign key_lvl3   = key_pressed && (keyVal == 8'h26);
 
 localparam [15:0] DON_MAX   = 16'd39835;
 localparam [15:0] KATSU_MAX = 16'd19536;
@@ -195,21 +195,24 @@ wire signed [15:0] ka_R  = playback_ka  ? q_ka[15:0]   : 16'sd0;
 
 wire signed [15:0] bgm_out;
 
+wire pickLevel = key_lvl1 || key_lvl2 || key_lvl3;
+
 bgm_player u_bgm (
     .CLOCK_50      (CLOCK_50),
-    .reset         (~KEY[0]), 
+    .reset         (~KEY[0] || pickLevel), 
     .enable        (SW[0]),   
     .bgm_audio_out (bgm_out)
 );
 
 
 wire signed [17:0] mix_L = don_L + ka_L + bgm_out;
-wire signed [17:0] mix_R = don_R + ka_R + bgm_out;
+wire signed [17:0] mix_R = don_R + ka_R + bgm_out;wire enableBGM = SW[0] && (key_lvl1 || key_lvl2 || key_lvl3);
 
 assign left_channel_audio_out  = {mix_L[17:2], 16'b0};
 assign right_channel_audio_out = {mix_R[17:2], 16'b0};
 
 assign write_audio_out = audio_out_allowed;
+
 
 
 /*****************************************************************************
