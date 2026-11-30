@@ -24,7 +24,10 @@ module audio_demo (
 
 	// key hits for the game (one clock pulse per key press)
 	hit_inside,
-	hit_rim
+	hit_rim,
+    key_lvl1, 
+    key_lvl2, 
+    key_lvl3
 	
 );
 
@@ -58,6 +61,7 @@ output				AUD_DACDAT;
 output				FPGA_I2C_SCLK;
 output				hit_inside; //g or h pressed (don)
 output				hit_rim; //f or j pressed (ka)
+output key_lvl1, key_lvl2, key_lvl3;
 
 /*****************************************************************************
  *                 Internal Wires and Registers Declarations                 *
@@ -111,6 +115,7 @@ reg key1_prev, key2_prev;
 wire don_trigger = key1_prev && ~KEY[1];
 wire ka_trigger  = key2_prev && ~KEY[2];
 
+
 always @(posedge CLOCK_50) begin
     if (reset) begin
         key1_prev <= 1'b1;
@@ -138,6 +143,9 @@ wire ka_key_trigger  = key_pressed && (keyVal == 8'h2B || keyVal == 8'h3B);//f o
 
 assign hit_inside = don_key_trigger; //sent to the game so it can judge the hit
 assign hit_rim    = ka_key_trigger;
+assign key_lvl1   = key_pressed && (scancode == 8'h16); 
+assign key_lvl2   = key_pressed && (scancode == 8'h1E); 
+assign key_lvl3   = key_pressed && (scancode == 8'h26);
 
 localparam [15:0] DON_MAX   = 16'd39835;
 localparam [15:0] KATSU_MAX = 16'd19536;

@@ -39,18 +39,22 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
     //flipped key goes from 0 to 1. KEY3 = level 6, KEY2 = level 3, KEY1 = level 10, and the song restarts from the beginning each time.
     reg [2:0] pr1, pr2, pr3;
     reg [1:0] song_sel;
+    wire key_lvl1, key_lvl2, key_lvl3;
     wire [2:0] press = pr2 & ~pr3; //one clock pulse per key press, bit 2 = KEY3, bit 1 = KEY2, bit 0 = KEY1
-    wire restart = |press;
+    wire [2:0] sel_trig = press | {key_lvl1, key_lvl2, key_lvl3};
+    wire restart = |sel_trig;
+
     always @(posedge CLOCK_50)
     begin
         pr1 <= ~KEY[3:1];
         pr2 <= pr1;
         pr3 <= pr2;
         if (!KEY[0]) song_sel <= 2'd0; //reset goes back to level 6
-        else if (press[2]) song_sel <= 2'd0;
-        else if (press[1]) song_sel <= 2'd1;
-        else if (press[0]) song_sel <= 2'd2;
+        else if (sel_trig[2]) song_sel <= 2'd0;
+        else if (sel_trig[1]) song_sel <= 2'd1;
+        else if (sel_trig[0]) song_sel <= 2'd2;
     end
+
 
     drum_core CORE (CLOCK_50, KEY[0], song_sel, restart, x, y, color, write, note_x, state, hit_inside, hit_rim, score);
 
@@ -60,7 +64,7 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
         .CLOCK_50(CLOCK_50), .KEY({KEY[3], 1'b1, 1'b1, KEY[0]}), .PS2_CLK(PS2_CLK), .PS2_DAT(PS2_DAT),
         .AUD_ADCDAT(AUD_ADCDAT), .AUD_BCLK(AUD_BCLK), .AUD_ADCLRCK(AUD_ADCLRCK), .AUD_DACLRCK(AUD_DACLRCK),
         .FPGA_I2C_SDAT(FPGA_I2C_SDAT), .AUD_XCK(AUD_XCK), .AUD_DACDAT(AUD_DACDAT), .FPGA_I2C_SCLK(FPGA_I2C_SCLK), .SW(SW),
-        .hit_inside(hit_inside), .hit_rim(hit_rim));
+        .hit_inside(hit_inside), .hit_rim(hit_rim), .key_lvl1(key_lvl1), .key_lvl2(key_lvl2), .key_lvl3(key_lvl3));
 
     vga_adapter VGA (
 
