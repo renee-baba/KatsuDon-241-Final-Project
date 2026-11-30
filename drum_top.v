@@ -33,6 +33,7 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
     //game side: which part of the drum the keyboard just hit, and the score
     wire hit_inside, hit_rim; //one clock pulse per key press (g/h = inside, f/j = rim)
     wire [11:0] score; //3 BCD digits
+    wire bgm_go; //high when the background music is allowed to start
 
     //instantiae the drum_core, this gives a stream of pixel writes for the adapter to monitor to use 
     //song choice: the keys are active low, so flip them, line them up with the clock (3 flip-flops), and a new press is the moment the
@@ -56,7 +57,7 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
     end
 
 
-    drum_core CORE (CLOCK_50, KEY[0], song_sel, restart, x, y, color, write, note_x, state, hit_inside, hit_rim, score);
+    drum_core CORE (CLOCK_50, KEY[0], song_sel, restart, x, y, color, write, note_x, state, hit_inside, hit_rim, score, bgm_go);
 
     //audio, KEY1 and KEY2 are used for song select on this board so audio_demo sees them as never pressed (tied high),
     //the don/ka sounds come from the PS2 keyboard instead. KEY0 is still the shared active low reset.
@@ -64,7 +65,7 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
         .CLOCK_50(CLOCK_50), .KEY({KEY[3], 1'b1, 1'b1, KEY[0]}), .PS2_CLK(PS2_CLK), .PS2_DAT(PS2_DAT),
         .AUD_ADCDAT(AUD_ADCDAT), .AUD_BCLK(AUD_BCLK), .AUD_ADCLRCK(AUD_ADCLRCK), .AUD_DACLRCK(AUD_DACLRCK),
         .FPGA_I2C_SDAT(FPGA_I2C_SDAT), .AUD_XCK(AUD_XCK), .AUD_DACDAT(AUD_DACDAT), .FPGA_I2C_SCLK(FPGA_I2C_SCLK), .SW(SW),
-        .hit_inside(hit_inside), .hit_rim(hit_rim), .key_lvl1(key_lvl1), .key_lvl2(key_lvl2), .key_lvl3(key_lvl3));
+        .hit_inside(hit_inside), .hit_rim(hit_rim), .key_lvl1(key_lvl1), .key_lvl2(key_lvl2), .key_lvl3(key_lvl3), .bgm_go(bgm_go));
 
     vga_adapter VGA (
 

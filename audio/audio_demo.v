@@ -27,7 +27,8 @@ module audio_demo (
 	hit_rim,
     key_lvl1, 
     key_lvl2, 
-    key_lvl3
+    key_lvl3,
+    bgm_go
 	
 );
 
@@ -62,6 +63,7 @@ output				FPGA_I2C_SCLK;
 output				hit_inside; //g or h pressed (don)
 output				hit_rim; //f or j pressed (ka)
 output key_lvl1, key_lvl2, key_lvl3;
+input bgm_go; //from the game, high once the background music should start
 
 /*****************************************************************************
  *                 Internal Wires and Registers Declarations                 *
@@ -195,24 +197,21 @@ wire signed [15:0] ka_R  = playback_ka  ? q_ka[15:0]   : 16'sd0;
 
 wire signed [15:0] bgm_out;
 
-wire pickLevel = key_lvl1 || key_lvl2 || key_lvl3;
-
 bgm_player u_bgm (
     .CLOCK_50      (CLOCK_50),
-    .reset         (~KEY[0] || pickLevel), 
-    .enable        (SW[0]),   
+    .reset         (~KEY[0]), 
+    .enable        (SW[0] & bgm_go),   
     .bgm_audio_out (bgm_out)
 );
 
 
 wire signed [17:0] mix_L = don_L + ka_L + bgm_out;
-wire signed [17:0] mix_R = don_R + ka_R + bgm_out;wire enableBGM = SW[0] && (key_lvl1 || key_lvl2 || key_lvl3);
+wire signed [17:0] mix_R = don_R + ka_R + bgm_out;
 
 assign left_channel_audio_out  = {mix_L[17:2], 16'b0};
 assign right_channel_audio_out = {mix_R[17:2], 16'b0};
 
 assign write_audio_out = audio_out_allowed;
-
 
 
 /*****************************************************************************

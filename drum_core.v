@@ -1,7 +1,7 @@
 // draws the drum and hit zone once, then animates one note that scrolls (uses draw_rect to actaully do the drawing while this decides when and where)
 
 
-module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_Q, hit_inside, hit_rim, score);
+module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_Q, hit_inside, hit_rim, score, bgm_go);
     
     parameter TICK_PERIOD = 777350; //clock cycles per frame tick, tuned so 16 song entries = one measure at 120.602 BPM (about 64.3 ticks a second)
 
@@ -12,6 +12,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     input hit_inside; //pulse for one clock when an INSIDE key (g/h) is pressed
     input hit_rim; //pulse for one clock when a RIM key (f/j) is pressed
     output [11:0] score; //how many notes were hit (3 BCD digits, shown on HEX5-HEX3)
+    output bgm_go; //goes high once the background music should start (the 11th note of the chart reaches the hit ring), low again when a song restarts
 
     output [7:0] x; //horizontal position of pixel being drawn
     output [6:0] y; //verticle positon of pixel being drawn
@@ -40,6 +41,8 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     parameter TRAVEL = NOTE_START - NOTE_END;
     parameter SCORE_X = 104, SCORE_Y = 12; //top left of the score (3 digits on screen, 14x16 each, 16 pixels apart)
     parameter SPEED = 1; // pixels per tick (60 pixels per second)
+    parameter BGM_BEAT_A = 80, BGM_BEAT_B = 80, BGM_BEAT_C = 80; //song entry that the background music starts on (80 = the 11th note of the level 1 chart, same time kept for the other two levels)
+    parameter BGM_LEAD = (NOTE_START - (HIT_X + (HIT_WIDTH - NOTE_WIDTH) / 2)) / SPEED; //frame ticks a note takes to get from where it appears to the middle of the hit ring
     parameter LIT_TICKS = 8; //how many frame ticks the drum stays lit after a key press (about 1/8 of a second)
 
     // NOTE SEQUENCE (the song)
@@ -134,6 +137,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     reg  [1:0] drum_frame; //which drum picture should be showing: 0 normal, 1 inside lit, 2 rim lit
     reg  [1:0] drawn_frame; //which drum picture is on the screen right now
     reg  [3:0] lit_cnt; //frame ticks since the last key press
+    reg  [3:0] lit_cnt_rim; //same thing for the rim key, so each half of the drum times out on its own (frame 3 = both halves lit)
     wire drum_dirty = (drum_frame != drawn_frame); //the drum on the screen is out of date, redraw it
     reg  hit_any; //a key press just landed on a note
     reg  [2:0] hit_idx; //which slot that note is in
@@ -191,7 +195,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     begin: fsm_outputs
 
         rstart = 1'b0;
-        sstart = 1'b0; sframe = 2'd0; nstart = 1'b0; hstart = 1'b0;
+        sstart = 1'b0; sframe = 2'd0; nstart = 1'b0; hstart = 1'b0; gstart = 1'b0; //gstart needs a default too or it gets stuck high and the digit keeps redrawing itself
         rx0 = 8'd0; 
         ry0 = 7'd0; 
         rw = 8'd1; 
@@ -267,8 +271,20 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     //the song itself, a small ROM (edit song.hex to change the song)
     note_seq #(SEQ_AW, 2**SEQ_AW, SONG_A, SONG_B, SONG_C) SEQ (song_sel, seq_idx, seq_note);
 
+    //song end - after the last entry of the song no more notes get spawned (the ones already on screen finish their trip), a new song or reset clears it
+    reg song_done;
+    always @(posedge clk)
+        if (!resetn | flush) song_done <= 1'b0;
+        else if (beat & (seq_idx == SEQ_LEN - 1)) song_done <= 1'b1;
+
     //spawn a new note on a beat that has a note in it (only when the FSM is waiting so nothing is mid draw)
-    assign spawn = (y_Q == WAIT) & beat & (seq_note != 2'b00);
+    assign spawn = (y_Q == WAIT) & beat & (seq_note != 2'b00) & ~song_done;
+
+    //background music start - counts frame ticks since the song began, the music starts when the chosen entry's note has reached the hit ring
+    wire [10:0] play_ticks;
+    wire [10:0] bgm_delay = (((song_sel == 2'd1) ? BGM_BEAT_B : (song_sel == 2'd2) ? BGM_BEAT_C : BGM_BEAT_A) + 1) * BEAT_FRAMES + BGM_LEAD;
+    assign bgm_go = (play_ticks >= bgm_delay);
+    count_n #(11) PLAYC (tick & ~bgm_go, clk, resetn & ~flush, play_ticks);
 
     //which slot the next new note goes into, goes round and round the slots
     count_n #(3) SPAWNI (spawn, clk, resetn & ~(spawn & (spawn_idx == NUM_SLOTS - 1)) & ~flush, spawn_idx);
@@ -281,13 +297,17 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     //drawn_frame remembers what was last drawn so the FSM redraws the drum (at the end of a frame) only when it changed
     always @(posedge clk)
         if (!resetn) begin
-            drum_frame <= 2'd0; drawn_frame <= 2'd0; lit_cnt <= 4'd0;
+            drum_frame <= 2'd0; drawn_frame <= 2'd0; lit_cnt <= 4'd0; lit_cnt_rim <= 4'd0;
         end else begin
-            if (hit_inside)     begin drum_frame <= 2'd1; lit_cnt <= 4'd0; end
-            else if (hit_rim)   begin drum_frame <= 2'd2; lit_cnt <= 4'd0; end
+            if (hit_inside)     begin drum_frame[0] <= 1'b1; lit_cnt <= 4'd0; end
             else if (tick) begin
-                if (lit_cnt == LIT_TICKS - 1) drum_frame <= 2'd0;
+                if (lit_cnt == LIT_TICKS - 1) drum_frame[0] <= 1'b0;
                 else lit_cnt <= lit_cnt + 1'b1;
+            end
+            if (hit_rim)        begin drum_frame[1] <= 1'b1; lit_cnt_rim <= 4'd0; end
+            else if (tick) begin
+                if (lit_cnt_rim == LIT_TICKS - 1) drum_frame[1] <= 1'b0;
+                else lit_cnt_rim <= lit_cnt_rim + 1'b1;
             end
             if (y_Q == DRUM_S) drawn_frame <= drum_frame;
         end
@@ -330,7 +350,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
                  px, py, pcolor, pwrite, rdone);
 
     //drum picture (3 frames)
-    draw_sprite #(.W(64), .H(64), .FW(2), .AW(14), .DEPTH(12288), .FILE("sprites/drum.hex"))
+    draw_sprite #(.W(64), .H(64), .FW(2), .AW(14), .DEPTH(16384), .FILE("sprites/drum.hex"))
         DS (clk, resetn, sstart, DRUM_X, DRUM_Y, sframe, sx, sy, scolor, swrite, sdone);
 
     //note picture (2 frames)
