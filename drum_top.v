@@ -43,9 +43,9 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
     reg [1:0] song_sel;
     wire key_lvl1, key_lvl2, key_lvl3;
     wire [2:0] press;
-    assign press[2] = pr2[2] && !pr3[2];   // KEY3
-    assign press[1] = pr2[1] && !pr3[1];   // KEY2
-    assign press[0] = pr2[0] && !pr3[0];   // KEY1
+    assign press[2] = pr2[2] && ~pr3[2];   // KEY3
+    assign press[1] = pr2[1] && ~pr3[1];   // KEY2
+    assign press[0] = pr2[0] && ~pr3[0];   // KEY1
 
     wire [2:0] sel_trig;
     assign sel_trig[2] = press[2] || key_lvl3;
@@ -59,7 +59,7 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
         pr1 <= ~KEY[3:1];
         pr2 <= pr1;
         pr3 <= pr2;
-        if (!KEY[0]) song_sel <= 2'd0; //reset goes back to level 6
+        if (~KEY[0]) song_sel <= 2'd0; //reset goes back to level 1
         else if (sel_trig[2]) song_sel <= 2'd0;
         else if (sel_trig[1]) song_sel <= 2'd1;
         else if (sel_trig[0]) song_sel <= 2'd2;
