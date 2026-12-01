@@ -102,11 +102,11 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
 
     //NOTE SEQUENCE stuff (the song, and the notes that are on screen)
     wire [2:0] k; //which slot the FSM is working on this frame
-    (* ramstyle = "logic" *) reg [6:0] slot_dist [0:NUM_SLOTS-1]; //how far each slot's note has travelled (7 bits each, all packed together)
-    (* ramstyle = "logic" *) reg [1:0] slot_type [0:NUM_SLOTS-1]; //what kind of note is in each slot (2 bits each): 01 = inside, 10 = rim, 11 = both
-    (* ramstyle = "logic" *) reg slot_valid [0:NUM_SLOTS-1]; //is there a note in each slot
-    (* ramstyle = "logic" *) reg [1:0] slot_got [0:NUM_SLOTS-1]; //which parts of each note have been hit already (same coding as slot_type)
-    (* ramstyle = "logic" *) reg slot_hit [0:NUM_SLOTS-1]; //this slot's note was fully hit, the FSM erases it next time it gets to the slot
+    reg [6:0] slot_dist [0:NUM_SLOTS-1]; //how far each slot's note has travelled (7 bits each, all packed together)
+    reg [1:0] slot_type [0:NUM_SLOTS-1]; //what kind of note is in each slot (2 bits each): 01 = inside, 10 = rim, 11 = both
+    reg slot_valid [0:NUM_SLOTS-1]; //is there a note in each slot
+    reg [1:0] slot_got [0:NUM_SLOTS-1]; //which parts of each note have been hit already (same coding as slot_type)
+    reg slot_hit [0:NUM_SLOTS-1]; //this slot's note was fully hit, the FSM erases it next time it gets to the slot
     reg  [NUM_SLOTS-1:0] cand; //this slot's note is in the hit zone and the key that was just pressed matches it
     reg  [NUM_SLOTS-1:0] comp; //pressing this key finishes the note in this slot
     wire [1:0] note_type; //type of the note in slot k
@@ -129,7 +129,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     reg  gstart; //start drawing one score digit
     wire [7:0] gx; wire [6:0] gy; wire [8:0] gcolor; wire gwrite, gdone;
     reg  [11:0] drawn_score; //the score that is on the screen (FFF = nothing drawn yet)
-    wire score_dirty = (drawn_score != score) & ~title; //the score on the screen is out of date, redraw it
+    wire score_dirty = (drawn_score != score) && !title; //the score on the screen is out of date, redraw it
     wire [1:0] dig; //which digit is being drawn: 0 hundreds, 1 tens, 2 ones
     wire [3:0] dig_val = (dig == 2'd0) ? drawn_score[11:8] : (dig == 2'd1) ? drawn_score[7:4] : drawn_score[3:0]; //its number = the sprite frame
     wire [8:0] note_color; //colour that note gets drawn in
@@ -153,7 +153,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     reg  [6:0] best_d; //how far the best note found so far has travelled
     integer j;
     reg  [3:0] sc0, sc1, sc2; //score, ones / tens / hundreds
-    wire score_inc = hit_any & comp[hit_idx]; //this key press finishes a note
+    wire score_inc = hit_any && comp[hit_idx]; //this key press finishes a note
     assign score = {sc2, sc1, sc0};
 
     // state table
@@ -162,31 +162,31 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
         case (y_Q)
 
             CLEAR_S: if (CLEAR_SCREEN) Y_D = CLEAR_W; else Y_D = DRUM_S; //skip the clear if CLEAR_SCREEN is 0
-            CLEAR_W: if (rdone) Y_D = DRUM_S;  else Y_D = CLEAR_W;
+            CLEAR_W: if (rdone) Y_D = DRUM_S; else Y_D = CLEAR_W;
             DRUM_S:  Y_D = DRUM_W;
             DRUM_W:  if (sdone) Y_D = title ? TTL_S : score_dirty ? SC_E : HIT_S; else Y_D = DRUM_W; //score picture is out of date so redraw it too
             HIT_S:   Y_D = HIT_W;
-            HIT_W:   if (hdone) Y_D = WAIT;    else Y_D = HIT_W;
+            HIT_W:   if (hdone) Y_D = WAIT; else Y_D = HIT_W;
             WAIT:    if (restart_req) Y_D = CLEAN_S; else if (tick) Y_D = SLOT; else Y_D = WAIT; //a new frame starts at slot 0
-            SLOT:    if (slot_valid[k]) Y_D = ERASE_S; else Y_D = NEXT; //empty slot, nothing to do
+            SLOT:    if (slot_valid[k]) Y_D = ERASE_S; else Y_D = NEXT; // empty slot, nothing to do
             ERASE_S: Y_D = ERASE_W;
-            ERASE_W: if (rdone) Y_D = MOVE;    else Y_D = ERASE_W;
+            ERASE_W: if (rdone) Y_D = MOVE; else Y_D = ERASE_W;
             MOVE:    if (arrived) Y_D = NEXT; else Y_D = NOTE_S; //if it arrived it just stays erased
             NOTE_S:  Y_D = NOTE_W;
 
             // after the note is drawn, redraw the hit zone (the erase may have cut into it)
-            NOTE_W:  if (ndone) Y_D = NEXT;    else Y_D = NOTE_W;
+            NOTE_W:  if (ndone) Y_D = NEXT; else Y_D = NOTE_W;
             CLEAN_S: Y_D = CLEAN_W;
             CLEAN_W: if (rdone) Y_D = title ? SC_E : HIT_S; else Y_D = CLEAN_W; //then the ring gets redrawn and we go back to WAIT
             NEXT:    if (k == NUM_SLOTS - 1) Y_D = drum_dirty ? DRUM_S : score_dirty ? SC_E : title ? WAIT : HIT_S; else Y_D = SLOT; //last slot done so redraw the hit zone
 
             SC_E:    Y_D = SC_EW;
-            SC_EW:   if (rdone) Y_D = title ? TTL_S : SC_S;    else Y_D = SC_EW; //on the title screen the score box is only wiped, no digits
+            SC_EW:   if (rdone) Y_D = title ? TTL_S : SC_S; else Y_D = SC_EW; //on the title screen the score box is only wiped, no digits
             SC_S:    Y_D = SC_W;
             SC_W:    if (gdone) Y_D = (dig == 2'd2) ? HIT_S : SC_S; else Y_D = SC_W; //after the last digit redraw the hit zone
 
             TTL_S:   Y_D = TTL_W;
-            TTL_W:   if (tdone) Y_D = WAIT;    else Y_D = TTL_W;
+            TTL_W:   if (tdone) Y_D = WAIT; else Y_D = TTL_W;
 
             default: Y_D = CLEAR_S;
 
@@ -214,7 +214,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
         rh = 7'd1; 
         rcolor = BG;
 
-        case (y_Q) //decides which thing to draw/erase using draw_rect depending on state
+        case (y_Q) // decides which thing to draw/erase using draw_rect depending on state
             CLEAR_S: begin rstart = CLEAR_SCREEN; rx0 = 0; ry0 = 0; rw = 160; rh = 120; rcolor = BG; end
             DRUM_S:  begin sstart = 1; sframe = drum_frame; end
             HIT_S:   begin hstart = 1; end
@@ -232,7 +232,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     // and flush (high in CLEAN_S) puts every slot, the beat counter and the song position back to the start
     always @(posedge clk)
         if (!resetn) restart_req <= 1'b0;
-        else if (restart | go_title) restart_req <= 1'b1;
+        else if (restart || go_title) restart_req <= 1'b1;
         else if (y_Q == CLEAN_S) restart_req <= 1'b0;
 
     //title screen: starts on it after reset, R asks for it again, a level key asks for the game, and it changes when the lane gets wiped (flush)
@@ -255,24 +255,25 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     assign dist_next = (note_dist + SPEED >= TRAVEL) ? 7'd0 : (note_dist + SPEED);
 
     //the note reaches the drum on its next step, it gets erased and the slot is freed up (before it just wrapped around)
-    assign arrived = (note_dist + SPEED >= TRAVEL) | slot_hit[k]; //a note that was hit is erased and freed up the same way
+    assign arrived = (note_dist + SPEED >= TRAVEL) || slot_hit[k]; //a note that was hit is erased and freed up the same way
 
     //if in move state then copy dist_next into note_dist otherwise save/hold its value
     //there is a copy of these registers for every slot (generate just makes the copies in a loop), only the slot k that the FSM is on gets moved
     //(the slots are arrays now, one entry per slot, and this one block updates them, so there is no generate loop any more)
     integer i;
     always @(posedge clk) begin: slots
-        if (!resetn | flush) begin
+        if (!resetn || flush) begin
             for (i = 0; i < NUM_SLOTS; i = i + 1) begin
                 slot_dist[i] <= 7'd0; slot_type[i] <= 2'd0; slot_valid[i] <= 1'b0; slot_got[i] <= 2'd0; slot_hit[i] <= 1'b0;
             end
         end else begin
-            //GAME: judging a hit on this slot
+             //GAME: judging a hit on this slot
             if (hit_any) begin //the key press counts for this slot (hit_idx)
-                slot_got[hit_idx] <= slot_got[hit_idx] | key_type; //parts hit so far
+                slot_got[hit_idx][0] <= slot_got[hit_idx][0] || key_type[0];
+                slot_got[hit_idx][1] <= slot_got[hit_idx][1] || key_type[1]; //parts hit so far
                 if (comp[hit_idx]) slot_hit[hit_idx] <= 1'b1; //note fully hit
             end
-            if (y_Q == MOVE) begin //this slot is the one being moved (slot k)
+            if (y_Q == MOVE) begin // this slot is the one being moved (slot k)
                 slot_dist[k] <= dist_next;
                 if (arrived) begin
                     slot_valid[k] <= 1'b0; //1 when spawned, 0 once it arrives
@@ -289,26 +290,26 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     end
 
     //GAME: judging a hit on this slot (done for every slot)
-    //the note is in the hit zone when any part of it overlaps the hit box, and the key has to match a part of it that is not hit yet
+    //the note is in the hit zone when any part of it overlaps the hit box, and the key has to martch a part of it that is not hit yet
     reg [7:0] nx_i; //this note's left edge
     integer c;
     always @(*) begin
         for (c = 0; c < NUM_SLOTS; c = c + 1) begin
             nx_i = NOTE_START - slot_dist[c];
-            cand[c] = slot_valid[c] & ~slot_hit[c] & (nx_i < HIT_X + HIT_WIDTH) & (nx_i + NOTE_WIDTH > HIT_X)
-                    & ((slot_type[c] & key_type & ~slot_got[c]) != 2'b00);
-            comp[c] = ((slot_got[c] | key_type) == slot_type[c]); //a BOTH note needs both keys
+            cand[c] = slot_valid[c] && !slot_hit[c] && (nx_i < HIT_X + HIT_WIDTH) && (nx_i + NOTE_WIDTH > HIT_X)
+                    && ((slot_type[c][0] && key_type[0] && !slot_got[c][0]) || (slot_type[c][1] && key_type[1] && !slot_got[c][1]));
+            comp[c] = ((slot_got[c][0] || key_type[0]) == slot_type[c][0]) && ((slot_got[c][1] || key_type[1]) == slot_type[c][1]); //a BOTH note needs both keys
         end
     end
 
-    //NOTE SEQUENCE
+    // NOTE SEQUENCE
 
-    //beat counter - counts frame ticks, one beat pulse every BEAT_FRAMES ticks (and clears itself on the beat)
-    assign beat = tick & (beat_cnt == BEAT_FRAMES - 1);
-    count_n #(6) BEATC (tick, clk, resetn & ~beat & ~flush, beat_cnt);
+    //beat coutner - counts frame ticks, one beat pulse every BEAT_FRAMES ticks (and clears itself on the beat)
+    assign beat = tick && (beat_cnt == BEAT_FRAMES - 1);
+    count_n #(6) BEATC (tick, clk, resetn && !beat && !flush, beat_cnt);
 
     //song position - steps to the next beat of the song every beat, back to the start after the last one
-    count_n #(SEQ_AW) SEQC (beat, clk, resetn & ~(beat & (seq_idx == SEQ_LEN - 1)) & ~flush, seq_idx);
+    count_n #(SEQ_AW) SEQC (beat, clk, resetn && !(beat && (seq_idx == SEQ_LEN - 1)) && !flush, seq_idx);
 
     //the song itself, a small ROM (edit song.hex to change the song)
     note_seq #(SEQ_AW, 2**SEQ_AW, SONG_A, SONG_B, SONG_C) SEQ (song_sel, seq_idx, seq_note);
@@ -316,25 +317,25 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     //song end - after the last entry of the song no more notes get spawned (the ones already on screen finish their trip), a new song or reset clears it
     reg song_done;
     always @(posedge clk)
-        if (!resetn | flush) song_done <= 1'b0;
-        else if (beat & (seq_idx == SEQ_LEN - 1)) song_done <= 1'b1;
+        if (!resetn || flush) song_done <= 1'b0;
+        else if (beat && (seq_idx == SEQ_LEN - 1)) song_done <= 1'b1;
 
     //spawn a new note on a beat that has a note in it (only when the FSM is waiting so nothing is mid draw)
-    assign spawn = (y_Q == WAIT) & beat & (seq_note != 2'b00) & ~song_done & ~title;
+    assign spawn = (y_Q == WAIT) && beat && (seq_note != 2'b00) && !song_done && !title;
 
-    //background music start - counts frame ticks since the song began, the music starts when the chosen entry's note has reached the hit ring
+    //background music start - counts frame ticks since the song began,  the music starts when the chosen entry's note has reached the hit ring
     wire [10:0] play_ticks;
     wire [10:0] bgm_delay = (((song_sel == 2'd1) ? BGM_BEAT_B : (song_sel == 2'd2) ? BGM_BEAT_C : BGM_BEAT_A) + 1) * BEAT_FRAMES + BGM_LEAD;
-    assign bgm_go = (play_ticks >= bgm_delay) & ~title;
-    count_n #(11) PLAYC (tick & ~bgm_go & ~title, clk, resetn & ~flush, play_ticks);
+    assign bgm_go = (play_ticks >= bgm_delay) && !title;
+    count_n #(11) PLAYC (tick && !bgm_go && !title, clk, resetn && !flush, play_ticks);
 
     //which slot the next new note goes into, goes round and round the slots
-    count_n #(3) SPAWNI (spawn, clk, resetn & ~(spawn & (spawn_idx == NUM_SLOTS - 1)) & ~flush, spawn_idx);
+    count_n #(3) SPAWNI (spawn, clk, resetn && !(spawn && (spawn_idx == NUM_SLOTS - 1)) && !flush, spawn_idx);
 
     //slot counter - which slot the FSM is on, goes up on NEXT and is held at 0 while waiting for the next frame
-    count_n #(3) SLOTC (y_Q == NEXT, clk, resetn & ~(y_Q == WAIT), k);
+    count_n #(3) SLOTC (y_Q == NEXT, clk, resetn && !(y_Q == WAIT), k);
 
-    //GAME
+    // GAME
     //the key lights up its part of the drum: inside key -> frame 1, rim key -> frame 2, and it goes back to normal after LIT_TICKS frames
     //drawn_frame remembers what was last drawn so the FSM redraws the drum (at the end of a frame) only when it changed
     always @(posedge clk)
@@ -365,7 +366,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
 
     //score counts up in BCD (so the HEX displays can show it straight away), stops at 999, and starts over with a new song
     always @(posedge clk)
-        if (!resetn | flush) begin sc0 <= 4'd0; sc1 <= 4'd0; sc2 <= 4'd0; end
+        if (!resetn || flush) begin sc0 <= 4'd0; sc1 <= 4'd0; sc2 <= 4'd0; end
         else if (score_inc && score != 12'h999) begin
             if (sc0 == 4'd9) begin
                 sc0 <= 4'd0;
@@ -374,19 +375,19 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
             end else sc0 <= sc0 + 1'b1;
         end
 
-    //the note's left edge, starts at the right edge and moves left as the distance grows (turns distance into pizel postion)
+    // the note's left edge, starts at the right edge and moves left as the distance grows (turns distance into pizel postion)
     assign note_x = NOTE_START - note_dist;
 
     //makes the 60 Hz tick pulse that WAIT uses
     //#(TICK_PERIOD) sets how many clock cycles go by between ticks.
     big_counter #(TICK_PERIOD) FRAME (clk, resetn, tick);
 
-    //score: remember what is being drawn, and count which digit we are on (back to 0 each time the score is redrawn)
+    //score: remebre what is  being drawn, and count which digit we are on (back to 0 each time the score is redrawn)
     always @(posedge clk)
         if (!resetn) drawn_score <= 12'hFFF;
         else if (y_Q == SC_E) drawn_score <= score;
         else if (flush) drawn_score <= 12'hFFF; //a new song starts at 0 so the score always gets drawn again
-    count_n #(2) DIGC (y_Q == SC_W & gdone, clk, resetn & ~(y_Q == SC_E), dig);
+    count_n #(2) DIGC (y_Q == SC_W && gdone, clk, resetn && !(y_Q == SC_E), dig);
 
     //the painter!!! takes the outputs of the FSM paints using draw_rect
     draw_rect R (clk, resetn, rstart, rx0, ry0, rw, rh, rcolor,
@@ -400,7 +401,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     draw_sprite #(.W(12), .H(12), .FW(2), .AW(9), .DEPTH(432), .FILE("sprites/notes.hex"))
         NS (clk, resetn, nstart, note_x, NOTE_Y, nframe, nx, ny, ncolor, nwrite, ndone);
 
-    //hit ring picture (1 frame)
+    // hit ring picture (1 frame)
     draw_sprite #(.W(32), .H(32), .FW(1), .AW(10), .DEPTH(1024), .FILE("sprites/hit.hex"))
         HS (clk, resetn, hstart, HIT_X, HIT_Y, 1'b0, hx, hy, hcolor, hwrite, hdone);
 
@@ -413,11 +414,11 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
         GS (clk, resetn, gstart, SCORE_X + {dig, 4'b0000}, SCORE_Y, dig_val, gx, gy, gcolor, gwrite, gdone);
 
     //only one painter is active at a time, so pick its pixels based on the state
-    wire use_drum = (y_Q == DRUM_S) | (y_Q == DRUM_W);
-    wire use_note = (y_Q == NOTE_S) | (y_Q == NOTE_W);
-    wire use_hit  = (y_Q == HIT_S)  | (y_Q == HIT_W);
-    wire use_score = (y_Q == SC_S)  | (y_Q == SC_W);
-    wire use_title = (y_Q == TTL_S) | (y_Q == TTL_W);
+    wire use_drum = (y_Q == DRUM_S) || (y_Q == DRUM_W);
+    wire use_note = (y_Q == NOTE_S) || (y_Q == NOTE_W);
+    wire use_hit  = (y_Q == HIT_S)  || (y_Q == HIT_W);
+    wire use_score = (y_Q == SC_S)  || (y_Q == SC_W);
+    wire use_title = (y_Q == TTL_S) || (y_Q == TTL_W);
     assign x = use_drum ? sx : use_note ? nx : use_hit ? hx : use_score ? gx : use_title ? tx : px;
     assign y = use_drum ? sy : use_note ? ny : use_hit ? hy : use_score ? gy : use_title ? ty : py;
     assign color = use_drum ? scolor : use_note ? ncolor : use_hit ? hcolor : use_score ? gcolor : use_title ? tcolor : pcolor;
