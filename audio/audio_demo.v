@@ -7,6 +7,8 @@ module audio_demo (
 	PS2_DAT,
 
 	AUD_ADCDAT,
+    bgm_go,
+
 
 	// Bidirectionals
 	AUD_BCLK,
@@ -29,7 +31,6 @@ module audio_demo (
     key_lvl2, 
     key_lvl3,
     key_title,
-    bgm_go
 	
 );
 
@@ -46,6 +47,7 @@ input				CLOCK_50;
 input		[3:0]	KEY;
 input		[3:0]	SW;
 input PS2_CLK, PS2_DAT;
+input bgm_go; //from the game, high once the background music should start
 
 input				AUD_ADCDAT;
 
@@ -65,7 +67,7 @@ output				hit_inside; //g or h pressed (don)
 output				hit_rim; //f or j pressed (ka)
 output key_lvl1, key_lvl2, key_lvl3;
 output key_title; //r pressed, back to the title screen
-input bgm_go; //from the game, high once the background music should start
+
 
 /*****************************************************************************
  *                 Internal Wires and Registers Declarations                 *
