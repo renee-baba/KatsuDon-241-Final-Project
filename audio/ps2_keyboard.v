@@ -12,7 +12,7 @@ module ps2_keyboard (CLOCK_50, reset, PS2_CLK, PS2_DAT, scancode, key_pressed);
     //reset to high bc active low
     reg [1:0] clk_sync, dat_sync;
     always @(posedge CLOCK_50) begin
-        if (!reset) begin
+        if (~reset) begin
             clk_sync <= 2'b11;
             dat_sync <= 2'b11;
         end else begin
@@ -34,7 +34,7 @@ module ps2_keyboard (CLOCK_50, reset, PS2_CLK, PS2_DAT, scancode, key_pressed);
 	 reg is_held;
 
     always @(posedge CLOCK_50) begin
-        if (!reset) begin
+        if (~reset) begin
             shift_reg <= 11'd0;
             bit_cnt <= 4'd0;
             scancode <= 8'd0;
@@ -65,7 +65,7 @@ module ps2_keyboard (CLOCK_50, reset, PS2_CLK, PS2_DAT, scancode, key_pressed);
 									held_code <= 8'd0;
 							end
                     end else begin
-								if (!is_held || (shift_reg[9:2] != held_code)) begin
+								if (~is_held || (shift_reg[9:2] != held_code)) begin
 									scancode <= shift_reg[9:2];
 									key_pressed <= 1'b1;
 									held_code <= shift_reg[9:2];
