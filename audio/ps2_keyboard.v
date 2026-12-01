@@ -35,7 +35,7 @@ module ps2_keyboard (CLOCK_50, reset, PS2_CLK, PS2_DAT, scancode, key_pressed);
 
     always @(posedge CLOCK_50) begin
         if (!reset) begin
-            shift_reg   <= 11'd0;
+            shift_reg <= 11'd0;
             bit_cnt <= 4'd0;
             scancode <= 8'd0;
             key_pressed <= 1'b0;
@@ -58,14 +58,15 @@ module ps2_keyboard (CLOCK_50, reset, PS2_CLK, PS2_DAT, scancode, key_pressed);
                         ignore_next <= 1'b1;
                     end else if (ignore_next) begin
                         ignore_next <= 1'b0;
-								
+							
+                            //key released
 							if (shift_reg[9:2] == held_code) begin
 									is_held <= 1'b0;
 									held_code <= 8'd0;
 							end
                     end else begin
 								if (!is_held || (shift_reg[9:2] != held_code)) begin
-									scancode    <= shift_reg[9:2];
+									scancode <= shift_reg[9:2];
 									key_pressed <= 1'b1;
 									held_code <= shift_reg[9:2];
 									is_held <= 1'b1;

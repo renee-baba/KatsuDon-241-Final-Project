@@ -7,6 +7,8 @@ module audio_demo (
 	PS2_DAT,
 
 	AUD_ADCDAT,
+    bgm_go,
+
 
 	// Bidirectionals
 	AUD_BCLK,
@@ -29,7 +31,6 @@ module audio_demo (
     key_lvl2, 
     key_lvl3,
     key_title,
-    bgm_go
 	
 );
 
@@ -46,6 +47,7 @@ input				CLOCK_50;
 input		[3:0]	KEY;
 input		[3:0]	SW;
 input PS2_CLK, PS2_DAT;
+input bgm_go; //from the game, high once the background music should start
 
 input				AUD_ADCDAT;
 
@@ -63,9 +65,7 @@ output				AUD_DACDAT;
 output				FPGA_I2C_SCLK;
 output				hit_inside; //g or h pressed (don)
 output				hit_rim; //f or j pressed (ka)
-output key_lvl1, key_lvl2, key_lvl3;
-output key_title; //r pressed, back to the title screen
-input bgm_go; //from the game, high once the background music should start
+output key_lvl1, key_lvl2, key_lvl3, key_title; 
 
 /*****************************************************************************
  *                 Internal Wires and Registers Declarations                 *
@@ -84,20 +84,10 @@ wire				write_audio_out;
 wire [31:0] q_ka;
 wire [31:0] q_don;
 
-//not enough memory
-/*wire [7:0]  q_bgm;
-
-reg  [17:0] addr_bgm;
-reg  [2:0]  bgm_div; // Divides 48 kHz by 6 -> 8 kHz
-reg         bgm_done;*/
-
-//wire     [31:0] q_data;
-
 // Internal Registers
 
 wire reset;
 reg playback;
-//reg [15:0] addr_cnt;
 reg is_lower;
 reg delay; // down sampling to 24k
 
@@ -117,7 +107,7 @@ reg enable;
 //play note on hit
 reg key1_prev, key2_prev;
 wire don_trigger = key1_prev && ~KEY[1];
-wire ka_trigger  = key2_prev && ~KEY[2];
+wire ka_trigger = key2_prev && ~KEY[2];
 
 
 always @(posedge CLOCK_50) begin
@@ -133,14 +123,8 @@ end
 wire [7:0] keyVal;
 wire key_pressed;
 
-ps2_keyboard u_keyb(
-    .CLOCK_50    (CLOCK_50),
-    .reset       (KEY[0]), 
-    .PS2_CLK     (PS2_CLK),
-    .PS2_DAT     (PS2_DAT),
-    .scancode    (keyVal),
-    .key_pressed (key_pressed)
-);
+ps2_keyboard u_keyb( .CLOCK_50(CLOCK_50), .reset(KEY[0]), .PS2_CLK(PS2_CLK), 
+    .PS2_DAT(PS2_DAT), .scancode(keyVal), .key_pressed (key_pressed));
 
 wire don_key_trigger = key_pressed && (keyVal == 8'h34 || keyVal == 8'h33);//g or h
 wire ka_key_trigger  = key_pressed && (keyVal == 8'h2B || keyVal == 8'h3B);//f or j
@@ -150,7 +134,7 @@ assign hit_rim    = ka_key_trigger;
 assign key_lvl1   = key_pressed && (keyVal == 8'h16); 
 assign key_lvl2   = key_pressed && (keyVal == 8'h1E); 
 assign key_lvl3   = key_pressed && (keyVal == 8'h26);
-assign key_title  = key_pressed && (keyVal == 8'h2D); //r
+assign key_title  = key_pressed && (keyVal == 8'h2D); 
 
 localparam [15:0] DON_MAX   = 16'd39835;
 localparam [15:0] KATSU_MAX = 16'd19536;
@@ -161,10 +145,10 @@ reg [15:0] addr_don, addr_ka;
 always @(posedge CLOCK_50) begin
     if (reset) begin
         playback_don <= 1'b0;
-        addr_don     <= 16'b0;
+        addr_don <= 16'b0;
     end else if (don_trigger || don_key_trigger) begin
         playback_don <= 1'b1;
-        addr_don     <= 16'b0;
+        addr_don <= 16'b0;
     end else if (audio_out_allowed && playback_don) begin
         if (addr_don == DON_MAX)
             playback_don <= 1'b0;
@@ -176,10 +160,10 @@ end
 always @(posedge CLOCK_50) begin
     if (reset) begin
         playback_ka <= 1'b0;
-        addr_ka     <= 16'b0;
+        addr_ka <= 16'b0;
     end else if (ka_trigger || ka_key_trigger) begin
         playback_ka <= 1'b1;
-        addr_ka     <= 16'b0;
+        addr_ka <= 16'b0;
     end else if (audio_out_allowed && playback_ka) begin
         if (addr_ka == KATSU_MAX)
             playback_ka <= 1'b0;
@@ -193,25 +177,21 @@ assign reset = ~KEY[0];
 // top 16 or bottom 16 
 //if no playback then no sound
 wire signed [15:0] don_L = playback_don ? q_don[31:16] : 16'sd0; 
-wire signed [15:0] don_R = playback_don ? q_don[15:0]  : 16'sd0;
+wire signed [15:0] don_R = playback_don ? q_don[15:0] : 16'sd0;
 
-wire signed [15:0] ka_L  = playback_ka  ? q_ka[31:16]  : 16'sd0;
-wire signed [15:0] ka_R  = playback_ka  ? q_ka[15:0]   : 16'sd0;
+wire signed [15:0] ka_L = playback_ka ? q_ka[31:16] : 16'sd0;
+wire signed [15:0] ka_R = playback_ka ? q_ka[15:0] : 16'sd0;
 
 wire signed [15:0] bgm_out;
 
-bgm_player u_bgm (
-    .CLOCK_50      (CLOCK_50),
-    .reset         (~KEY[0]), 
-    .enable        (SW[0] & bgm_go),   
-    .bgm_audio_out (bgm_out)
-);
+bgm_player u_bgm (.CLOCK_50(CLOCK_50), .reset(~KEY[0]), .enable(SW[0] && bgm_go),   
+                    .bgm_audio_out (bgm_out));
 
 
 wire signed [17:0] mix_L = don_L + ka_L + bgm_out;
 wire signed [17:0] mix_R = don_R + ka_R + bgm_out;
 
-assign left_channel_audio_out  = {mix_L[17:2], 16'b0};
+assign left_channel_audio_out = {mix_L[17:2], 16'b0};
 assign right_channel_audio_out = {mix_R[17:2], 16'b0};
 
 assign write_audio_out = audio_out_allowed;
@@ -223,15 +203,15 @@ assign write_audio_out = audio_out_allowed;
 
 
 Don	don_rom (
-.address ( addr_don[15:0] ),
-.clock ( CLOCK_50 ),
-.q ( q_don )
+.address(addr_don[15:0]),
+.clock(CLOCK_50),
+.q(q_don)
 );
 
 Katsu katsu_rom (
-    .address ( addr_ka[14:0] ),
-    .clock   ( CLOCK_50 ),
-    .q       ( q_ka )
+    .address (addr_ka[14:0]),
+    .clock(CLOCK_50),
+    .q(q_ka)
 );
 
  
