@@ -1,4 +1,4 @@
-// draws the drum and hit zone once, then animates one note that scrolls (uses draw_rect to actaully do the drawing while this decides when and where)
+//bascially does everything, the FSM, the note sequence, the score, the drum picture, the hit ring, and the notes on screen
 
 
 module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_Q, hit_inside, hit_rim, score, bgm_go, go_title);
@@ -102,13 +102,13 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
 
     //NOTE SEQUENCE stuff (the song, and the notes that are on screen)
     wire [2:0] k; //which slot the FSM is working on this frame
-    wire [NUM_SLOTS*7-1:0] slot_dist; //how far each slot's note has travelled (7 bits each, all packed together)
-    wire [NUM_SLOTS*2-1:0] slot_type; //what kind of note is in each slot (2 bits each): 01 = inside, 10 = rim, 11 = both
-    wire [NUM_SLOTS-1:0] slot_valid; //is there a note in each slot
-    wire [NUM_SLOTS*2-1:0] slot_got; //which parts of each note have been hit already (same coding as slot_type)
-    wire [NUM_SLOTS-1:0] slot_hit; //this slot's note was fully hit, the FSM erases it next time it gets to the slot
-    wire [NUM_SLOTS-1:0] cand; //this slot's note is in the hit zone and the key that was just pressed matches it
-    wire [NUM_SLOTS-1:0] comp; //pressing this key finishes the note in this slot
+    (* ramstyle = "logic" *) reg [6:0] slot_dist [0:NUM_SLOTS-1]; //how far each slot's note has travelled (7 bits each, all packed together)
+    (* ramstyle = "logic" *) reg [1:0] slot_type [0:NUM_SLOTS-1]; //what kind of note is in each slot (2 bits each): 01 = inside, 10 = rim, 11 = both
+    (* ramstyle = "logic" *) reg slot_valid [0:NUM_SLOTS-1]; //is there a note in each slot
+    (* ramstyle = "logic" *) reg [1:0] slot_got [0:NUM_SLOTS-1]; //which parts of each note have been hit already (same coding as slot_type)
+    (* ramstyle = "logic" *) reg slot_hit [0:NUM_SLOTS-1]; //this slot's note was fully hit, the FSM erases it next time it gets to the slot
+    reg  [NUM_SLOTS-1:0] cand; //this slot's note is in the hit zone and the key that was just pressed matches it
+    reg  [NUM_SLOTS-1:0] comp; //pressing this key finishes the note in this slot
     wire [1:0] note_type; //type of the note in slot k
 
     //sprite painters (drum + notes) and draw_rect's own pixel outputs
@@ -215,7 +215,7 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
         rcolor = BG;
 
         case (y_Q) //decides which thing to draw/erase using draw_rect depending on state
-            CLEAR_S: begin rstart = CLEAR_SCREEN; rx0 = 0;      ry0 = 0;      rw = 160;    rh = 120;    rcolor = BG;    end
+            CLEAR_S: begin rstart = CLEAR_SCREEN; rx0 = 0; ry0 = 0; rw = 160; rh = 120; rcolor = BG; end
             DRUM_S:  begin sstart = 1; sframe = drum_frame; end
             HIT_S:   begin hstart = 1; end
             CLEAN_S: begin rstart = 1; rx0 = 64; ry0 = 44; rw = 96; rh = 32; rcolor = BG; end //black over the whole lane (the ring is redrawn right after)
@@ -247,8 +247,8 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     // DATAPATH 
 
     //the note the FSM is working on right now is the one in slot k, so pull out its distance, type and colour
-    assign note_dist = slot_dist[k*7 +: 7];
-    assign note_type = slot_type[k*2 +: 2];
+    assign note_dist = slot_dist[k];
+    assign note_type = slot_type[k];
     assign note_color = (note_type == 2'b10) ? NOTE_RIM_C : NOTE_C; //rim notes get their own colour
 
     // distance travelled - if on next step note touches drum then 0, else make another step
@@ -259,27 +259,47 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
 
     //if in move state then copy dist_next into note_dist otherwise save/hold its value
     //there is a copy of these registers for every slot (generate just makes the copies in a loop), only the slot k that the FSM is on gets moved
-    genvar i;
-    generate
-        for (i = 0; i < NUM_SLOTS; i = i + 1) begin: slots
-            wire spawn_here = spawn & (spawn_idx == i); //the new note goes into this slot
-            wire move_here = (y_Q == MOVE) & (k == i); //this slot is the one being moved
-            reg_en #(7) NOTED (move_here, clk, resetn & ~spawn_here & ~flush, dist_next, slot_dist[i*7 +: 7]); //distance, cleared to 0 when a note spawns
-            reg_en #(2) NOTET (spawn_here, clk, resetn & ~flush, seq_note, slot_type[i*2 +: 2]); //type, saved when a note spawns
-            reg_en #(1) NOTEV (spawn_here | (move_here & arrived), clk, resetn & ~flush, spawn_here, slot_valid[i]); //1 when spawned, 0 once it arrives
-
+    //(the slots are arrays now, one entry per slot, and this one block updates them, so there is no generate loop any more)
+    integer i;
+    always @(posedge clk) begin: slots
+        if (!resetn | flush) begin
+            for (i = 0; i < NUM_SLOTS; i = i + 1) begin
+                slot_dist[i] <= 7'd0; slot_type[i] <= 2'd0; slot_valid[i] <= 1'b0; slot_got[i] <= 2'd0; slot_hit[i] <= 1'b0;
+            end
+        end else begin
             //GAME: judging a hit on this slot
-            //the note is in the hit zone when any part of it overlaps the hit box, and the key has to match a part of it that is not hit yet
-            wire [7:0] nx_i = NOTE_START - slot_dist[i*7 +: 7]; //this note's left edge
-            assign cand[i] = slot_valid[i] & ~slot_hit[i] & (nx_i < HIT_X + HIT_WIDTH) & (nx_i + NOTE_WIDTH > HIT_X)
-                           & ((slot_type[i*2 +: 2] & key_type & ~slot_got[i*2 +: 2]) != 2'b00);
-            assign comp[i] = ((slot_got[i*2 +: 2] | key_type) == slot_type[i*2 +: 2]); //a BOTH note needs both keys
-            wire hit_here = hit_any & (hit_idx == i); //the key press counts for this slot
-            wire gclear = resetn & ~spawn_here & ~flush & ~(move_here & arrived); //hit marks are wiped when the note is spawned/erased
-            reg_en #(2) NOTEG (hit_here, clk, gclear, slot_got[i*2 +: 2] | key_type, slot_got[i*2 +: 2]); //parts hit so far
-            reg_en #(1) NOTEH (hit_here & comp[i], clk, gclear, 1'b1, slot_hit[i]); //note fully hit
+            if (hit_any) begin //the key press counts for this slot (hit_idx)
+                slot_got[hit_idx] <= slot_got[hit_idx] | key_type; //parts hit so far
+                if (comp[hit_idx]) slot_hit[hit_idx] <= 1'b1; //note fully hit
+            end
+            if (y_Q == MOVE) begin //this slot is the one being moved (slot k)
+                slot_dist[k] <= dist_next;
+                if (arrived) begin
+                    slot_valid[k] <= 1'b0; //1 when spawned, 0 once it arrives
+                    slot_got[k] <= 2'd0; slot_hit[k] <= 1'b0; //hit marks are wiped when the note is spawned/erased
+                end
+            end
+            if (spawn) begin //the new note goes into this slot (spawn_idx)
+                slot_dist[spawn_idx] <= 7'd0; //distance, cleared to 0 when a note spawns
+                slot_type[spawn_idx] <= seq_note; //type, saved when a note spawns
+                slot_valid[spawn_idx] <= 1'b1;
+                slot_got[spawn_idx] <= 2'd0; slot_hit[spawn_idx] <= 1'b0; //hit marks are wiped when the note is spawned/erased
+            end
         end
-    endgenerate
+    end
+
+    //GAME: judging a hit on this slot (done for every slot)
+    //the note is in the hit zone when any part of it overlaps the hit box, and the key has to match a part of it that is not hit yet
+    reg [7:0] nx_i; //this note's left edge
+    integer c;
+    always @(*) begin
+        for (c = 0; c < NUM_SLOTS; c = c + 1) begin
+            nx_i = NOTE_START - slot_dist[c];
+            cand[c] = slot_valid[c] & ~slot_hit[c] & (nx_i < HIT_X + HIT_WIDTH) & (nx_i + NOTE_WIDTH > HIT_X)
+                    & ((slot_type[c] & key_type & ~slot_got[c]) != 2'b00);
+            comp[c] = ((slot_got[c] | key_type) == slot_type[c]); //a BOTH note needs both keys
+        end
+    end
 
     //NOTE SEQUENCE
 
@@ -338,8 +358,8 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     always @(*) begin
         hit_any = 1'b0; hit_idx = 3'd0; best_d = 7'd0;
         for (j = 0; j < NUM_SLOTS; j = j + 1)
-            if (cand[j] && (!hit_any || slot_dist[j*7 +: 7] > best_d)) begin
-                hit_any = 1'b1; hit_idx = j[2:0]; best_d = slot_dist[j*7 +: 7];
+            if (cand[j] && (!hit_any || slot_dist[j] > best_d)) begin
+                hit_any = 1'b1; hit_idx = j[2:0]; best_d = slot_dist[j];
             end
     end
 
@@ -398,9 +418,9 @@ module drum_core (clk, resetn, song_sel, restart, x, y, color, write, note_x, y_
     wire use_hit  = (y_Q == HIT_S)  | (y_Q == HIT_W);
     wire use_score = (y_Q == SC_S)  | (y_Q == SC_W);
     wire use_title = (y_Q == TTL_S) | (y_Q == TTL_W);
-    assign x     = use_drum ? sx     : use_note ? nx     : use_hit ? hx     : use_score ? gx     : use_title ? tx     : px;
-    assign y     = use_drum ? sy     : use_note ? ny     : use_hit ? hy     : use_score ? gy     : use_title ? ty     : py;
-    assign color = use_drum ? scolor : use_note ? ncolor : use_hit ? hcolor : use_score ? gcolor : use_title ? tcolor     : pcolor;
-    assign write = use_drum ? swrite : use_note ? nwrite : use_hit ? hwrite : use_score ? gwrite : use_title ? twrite     : pwrite;
+    assign x = use_drum ? sx : use_note ? nx : use_hit ? hx : use_score ? gx : use_title ? tx : px;
+    assign y = use_drum ? sy : use_note ? ny : use_hit ? hy : use_score ? gy : use_title ? ty : py;
+    assign color = use_drum ? scolor : use_note ? ncolor : use_hit ? hcolor : use_score ? gcolor : use_title ? tcolor : pcolor;
+    assign write = use_drum ? swrite : use_note ? nwrite : use_hit ? hwrite : use_score ? gwrite : use_title ? twrite : pwrite;
 
 endmodule
