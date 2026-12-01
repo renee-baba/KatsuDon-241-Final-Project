@@ -158,7 +158,7 @@ module bgm_player(CLOCK_50, reset, enable, bgm_audio_out);
 
     // play the song
     always @(posedge CLOCK_50) begin
-        if (reset || !enable) begin
+        if (reset || ~enable) begin
             clk_cnt <= 23'd0;
             tick_cnt <= 5'd0;
             note_idx <= START_NOTE;
@@ -187,7 +187,7 @@ module bgm_player(CLOCK_50, reset, enable, bgm_audio_out);
     assign articulate_gap = (tick_cnt == curr_dur - 5'd1) && (clk_cnt > (CLKS_PER_TICK >> 1));
 
     always @(posedge CLOCK_50) begin
-        if (reset || !enable || half_period == 18'd0 || articulate_gap) begin
+        if (reset || ~enable || half_period == 18'd0 || articulate_gap) begin
             tone_cnt <= 18'd0;
             tone_sq  <= 1'b0;
         end else if (tone_cnt >= half_period - 18'd1) begin // flip pos to neg
