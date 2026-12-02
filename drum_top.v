@@ -60,9 +60,9 @@ module drum_top (CLOCK_50, KEY, SW, PS2_CLK, PS2_DAT, AUD_ADCDAT, AUD_BCLK, AUD_
         pr2 <= pr1;
         pr3 <= pr2;
         if (~KEY[0]) song_sel <= 2'd0; //reset goes back to level 1
-        else if (sel_trig[2]) song_sel <= 2'd0;
+        else if (sel_trig[2]) song_sel <= 2'd2;
         else if (sel_trig[1]) song_sel <= 2'd1;
-        else if (sel_trig[0]) song_sel <= 2'd2;
+        else if (sel_trig[0]) song_sel <= 2'd0;
     end
 
 
