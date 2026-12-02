@@ -4,15 +4,15 @@
 
 module note_seq (sel, idx, note);
 
-    parameter AW    = 9;               // bits in the beat number
-    parameter DEPTH = 512;             // number of beats each file can hold
+    parameter AW    = 9; // bits in the beat number
+    parameter DEPTH = 512; // number of beats each file can hold
     parameter FILE0 = "song_level1.hex";
     parameter FILE1 = "song_level2.hex";
     parameter FILE2 = "song_level3.hex";
 
-    input  [1:0] sel;                  // which song
-    input  [AW-1:0] idx;               // which beat of the song
-    output [1:0] note;                 // what happens on that beat
+    input  [1:0] sel; // which song
+    input  [AW-1:0] idx; // which beat of the song
+    output [1:0] note; // what happens on that beat
 
     reg [1:0] mem0 [0:DEPTH-1];
     reg [1:0] mem1 [0:DEPTH-1];

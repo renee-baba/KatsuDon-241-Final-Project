@@ -1,5 +1,4 @@
-// 4-bit value -> 7-segment pattern (active-low, bit order = gfedcba)
-// Copied from your Lab 3 part 5 (part5.v).
+// from Lab 3 part 5 
 module hex7seg (h, seg);
     input  [3:0] h;
     output reg [6:0] seg;
